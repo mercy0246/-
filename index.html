@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>課題チェックカレンダー</title>
+<style>
+  body {
+    font-family: sans-serif;
+    max-width: 450px;
+    margin: auto;
+    padding: 10px;
+    background: #f7f7f7;
+  }
+  h2, h3 { text-align: center; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    margin-top: 10px;
+  }
+  th, td {
+    border: 1px solid #ccc;
+    text-align: center;
+    padding: 8px;
+    height: 50px;
+  }
+  th {
+    background: #eee;
+  }
+
+  /* 今日 */
+  .today {
+    background: #ffedcc !important;
+  }
+
+  /* 未入力日（灰色） */
+  .empty-day {
+    background: #e6e6e6;
+  }
+
+  /* 記号 */
+  .mark {
+    font-size: 22px;
+    margin-top: 5px;
+    display: block;
+  }
+
+  /* ポップアップ */
+  #popup {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    border: 2px solid #aaa;
+    padding: 15px;
+    border-radius: 10px;
+    text-align: center;
+    display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    z-index: 999;
+  }
+  #popup button {
+    font-size: 20px;
+    padding: 8px 16px;
+    margin: 5px;
+  }
+</style>
+</head>
+<body>
+
+<h2>課題チェックカレンダー</h2>
+<h3 id="monthTitle"></h3> <!-- ← 追加：今月の表示 -->
+
+<div id="calendar"></div>
+
+<div style="text-align:center; margin-top:10px;">
+  <button id="prevBtn">＜ 前の月</button>
+  <button id="nextBtn">次の月 ＞</button>
+</div>
+
+<!-- ポップアップ -->
+<div id="popup">
+  <p>記号を選んでください</p>
+  <button data-mark="◯">◯</button>
+  <button data-mark="✗">✗</button>
+  <button data-mark="△">△</button>
+  <br><br>
+  <button id="cancelBtn">キャンセル</button>
+</div>
+
+<script>
+let current = new Date();
+let selectedKey = "";
+let selectedCell = null;
+
+// YYYY-MM-DD のキー生成
+function dateKey(y, m, d) {
+  const mm = ("0" + (m + 1)).slice(-2);
+  const dd = ("0" + d).slice(-2);
+  return `${y}-${mm}-${dd}`;
+}
+
+function generateCalendar(year, month) {
+  const calendarDiv = document.getElementById("calendar");
+  const monthTitle = document.getElementById("monthTitle");
+
+  // ▼ 月タイトル（例：2025年12月）
+  monthTitle.textContent = `${year}年 ${month + 1}月`;
+
+  calendarDiv.innerHTML = "";
+
+  const table = document.createElement("table");
+
+  const week = ["日","月","火","水","木","金","土"];
+  const header = document.createElement("tr");
+  week.forEach(text => {
+    const th = document.createElement("th");
+    th.textContent = text;
+    header.appendChild(th);
+  });
+  table.appendChild(header);
+
+  const first = new Date(year, month, 1);
+  const last = new Date(year, month + 1, 0);
+
+  let row = document.createElement("tr");
+
+  // 空白マス
+  for (let i = 0; i < first.getDay(); i++) {
+    row.appendChild(document.createElement("td"));
+  }
+
+  const todayKey = dateKey(
+    new Date().getFullYear(),
+    new Date().getMonth(),
+    new Date().getDate()
+  );
+
+  for (let d = 1; d <= last.getDate(); d++) {
+    const dateObj = new Date(year, month, d);
+    const key = dateKey(year, month, d);
+    const savedMark = localStorage.getItem(key);
+
+    const td = document.createElement("td");
+
+    // ▼ 未入力日（savedMark が null） → 灰色にする
+    if (!savedMark) {
+      td.classList.add("empty-day");
+    }
+
+    // ▼ 今日の日付
+    if (key === todayKey) td.classList.add("today");
+
+    // 日付文字
+    const dayDiv = document.createElement("div");
+    dayDiv.textContent = d;
+    td.appendChild(dayDiv);
+
+    // 記号
+    const markSpan = document.createElement("span");
+    markSpan.className = "mark";
+    markSpan.textContent = savedMark || "";
+    td.appendChild(markSpan);
+
+    // クリックでポップアップ
+    td.addEventListener("click", () => {
+      selectedKey = key;
+      selectedCell = td;
+      document.getElementById("popup").style.display = "block";
+    });
+
+    row.appendChild(td);
+
+    if (dateObj.getDay() === 6) {
+      table.appendChild(row);
+      row = document.createElement("tr");
+    }
+  }
+
+  table.appendChild(row);
+  calendarDiv.appendChild(table);
+}
+
+// 記号ボタン処理
+document.querySelectorAll("#popup button[data-mark]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const mark = btn.getAttribute("data-mark");
+    localStorage.setItem(selectedKey, mark);
+
+    // セル反映
+    selectedCell.querySelector(".mark").textContent = mark;
+
+    // 入力されたので灰色を消す
+    selectedCell.classList.remove("empty-day");
+
+    document.getElementById("popup").style.display = "none";
+  });
+});
+
+document.getElementById("cancelBtn").addEventListener("click", () => {
+  document.getElementById("popup").style.display = "none";
+});
+
+// 月移動
+document.getElementById("prevBtn").addEventListener("click", () => {
+  current.setMonth(current.getMonth() - 1);
+  generateCalendar(current.getFullYear(), current.getMonth());
+});
+document.getElementById("nextBtn").addEventListener("click", () => {
+  current.setMonth(current.getMonth() + 1);
+  generateCalendar(current.getFullYear(), current.getMonth());
+});
+
+// 初回表示
+generateCalendar(current.getFullYear(), current.getMonth());
+</script>
+
+</body>
+</html>
